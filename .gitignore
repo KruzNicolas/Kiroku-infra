@@ -1,0 +1,36 @@
+# =============================================================================
+# Kiroku Infrastructure — Git Ignore
+# =============================================================================
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+
+# Docker volumes and runtime data
+volumes/
+logs/
+*.log
+
+# Python artifacts (if you ever add scripts here)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.atl/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp

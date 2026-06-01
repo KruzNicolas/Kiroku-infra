@@ -1,0 +1,96 @@
+version: "3.9"
+
+# =============================================================================
+# Kiroku Development Stack
+# =============================================================================
+# This compose file is for LOCAL DEVELOPMENT ONLY.
+# It builds images directly from the sibling repositories using build contexts.
+#
+# Prerequisites:
+#   - Repos must be cloned as siblings to this directory:
+#       ~/Dev/Kiroku/                  (API source)
+#       ~/Dev/Kiroku_discord_bot/      (Bot source)
+#       ~/Dev/kiroku-infra/            (this file)
+#
+# Usage:
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# To rebuild a single service after code changes:
+#   docker compose -f docker-compose.dev.yml up --build api
+#
+# To run in background:
+#   docker compose -f docker-compose.dev.yml up -d --build
+#
+# To see logs:
+#   docker compose -f docker-compose.dev.yml logs -f
+#
+# To stop:
+#   docker compose -f docker-compose.dev.yml down
+#
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # API Service
+  # ---------------------------------------------------------------------------
+  # Builds from the Kiroku repo (FastAPI backend)
+  # Accessible at http://localhost:8000 from the host machine
+  # Accessible at http://api:8000 from other containers (Docker DNS)
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      # Go up one level, then into the Kiroku repo
+      context: ../Kiroku
+      dockerfile: Dockerfile
+    container_name: kiroku-api-dev
+    env_file:
+      - .env
+    ports:
+      # host:container — exposes API to your local machine
+      - "8000:8000"
+    # Healthcheck ensures the API is ready before other services depend on it
+    # Using python instead of curl because the slim image doesn't have curl installed
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # Keep logs manageable during development
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Docker Compose creates a default bridge network automatically.
+    # Services can reach each other by their service names (e.g., 'api', 'bot')
+
+  # ---------------------------------------------------------------------------
+  # Discord Bot Service
+  # ---------------------------------------------------------------------------
+  # Builds from the Kiroku_discord_bot repo
+  # Depends on API because the bot calls the API endpoints
+  # No ports exposed — Discord bot communicates via WebSocket (outbound)
+  # ---------------------------------------------------------------------------
+  bot:
+    build:
+      # Go up one level, then into the bot repo
+      context: ../Kiroku_discord_bot
+      dockerfile: Dockerfile
+    container_name: kiroku-bot-dev
+    env_file:
+      - .env
+    depends_on:
+      api:
+        # Wait for API healthcheck to pass before starting
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # IMPORTANT: When running inside Docker Compose, the bot must use the
+    # service name to reach the API:
+    #   API_BASE_URL=http://api:8000
+    # When running locally (outside Docker), it would be:
+    #   API_BASE_URL=http://localhost:8000

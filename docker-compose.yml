@@ -1,0 +1,94 @@
+version: "3.9"
+
+# =============================================================================
+# Kiroku Production Stack
+# =============================================================================
+# This compose file is for PRODUCTION DEPLOYMENT on a VPS.
+# It uses PRE-BUILT IMAGES from GitHub Container Registry (GHCR).
+#
+# Why images instead of builds?
+#   - The VPS doesn't need the source code
+#   - CI/CD builds and pushes images on every push to main
+#   - Deployment is fast: just pull and restart
+#
+# Prerequisites:
+#   - Docker and Docker Compose installed on the VPS
+#   - Logged in to GHCR: docker login ghcr.io -u KruzNicolas
+#   - .env file created with production secrets
+#
+# Usage:
+#   docker compose pull    # Download latest images
+#   docker compose up -d   # Start/restart services
+#
+# Or use the deploy script:
+#   ./scripts/deploy.sh
+#
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # API Service (Production)
+  # ---------------------------------------------------------------------------
+  api:
+    # Image built by CI/CD from the Kiroku repo
+    image: ghcr.io/kruznicolas/kiroku:latest
+    container_name: kiroku-api
+    env_file:
+      - .env
+    ports:
+      # Expose API to the host (for local access or reverse proxy)
+      - "8000:8000"
+    restart: unless-stopped
+    # Healthcheck: if API fails, Docker marks it unhealthy
+    # Using python instead of curl because the slim image doesn't have curl installed
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # Limit resources to prevent runaway processes
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    # Production logging: prevent disk fill-up
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    # The VPS network is isolated by default. If you add a reverse proxy later,
+    # it will connect to this service via the Docker network.
+
+  # ---------------------------------------------------------------------------
+  # Discord Bot Service (Production)
+  # ---------------------------------------------------------------------------
+  bot:
+    # Image built by CI/CD from the Kiroku_discord_bot repo
+    image: ghcr.io/kruznicolas/kiroku_discord_bot:latest
+    container_name: kiroku-bot
+    env_file:
+      - .env
+    depends_on:
+      api:
+        # Only start if API is healthy
+        condition: service_healthy
+    restart: unless-stopped
+    # No ports needed — Discord bot connects outbound to Discord's servers
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    # IMPORTANT: In production, API_BASE_URL must point to the API service name:
+    #   API_BASE_URL=http://api:8000
+    # This uses Docker's internal DNS to resolve 'api' to the container IP.
