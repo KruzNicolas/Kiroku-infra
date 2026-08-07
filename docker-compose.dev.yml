@@ -52,10 +52,10 @@ services:
     # Using python instead of curl because the slim image doesn't have curl installed
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 30s
+      interval: 1h
       timeout: 10s
-      retries: 3
-      start_period: 40s
+      retries: 1
+      start_period: 10s
     # Keep logs manageable during development
     logging:
       driver: "json-file"
