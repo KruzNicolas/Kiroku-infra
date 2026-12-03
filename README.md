@@ -60,34 +60,6 @@ Services communicate via Docker's internal network. The API exposes port 8000 fo
    ./scripts/deploy.sh
    ```
 
-### Retiring the Japanese study-photo intake
-
-Close the old Discord intake channel without deleting its history. Once the updated images are published, deploy the bot first:
-
-```bash
-docker compose config --quiet
-docker compose pull bot
-docker compose up -d --no-deps bot
-docker compose ps bot
-```
-
-Verify the bot still routes videos and receipts. Confirm no other clients use `POST /api/v1/study-assets/japanese` before deploying the API:
-
-```bash
-docker compose pull api
-docker compose up -d --no-deps api
-docker compose ps api
-```
-
-Once all instances are running the updated builds, remove these obsolete keys from the active environment and the example template. Older bot builds require the Japanese channel ID at startup.
-
-- `DISCORD_CHANNEL_ID_STUDY_JAPANESE`
-- `REQUEST_TIMEOUT_STUDY_JAPANESE_SECONDS`
-- `NOTION_DATABASE_ID_STUDY_ASSETS_JAPANESE`
-- `RATE_LIMIT_STUDY_ASSETS_JP_PER_MIN`
-
-Validate the edited configuration with `docker compose config --quiet`. The existing Notion database and photos are retained, and Japanese video classification is unchanged.
-
 ## Files
 
 | File | Purpose |
